@@ -84,13 +84,17 @@ function Reading({
   const localize = useLocalize();
   const refillText = useRefillText(summary, currency);
   const { display, credits, usedPercent, tone } = summary;
+  const belowOne = usedPercent != null && usedPercent > 0 && usedPercent < 1;
+  const used =
+    usedPercent == null
+      ? null
+      : belowOne
+        ? localize('com_ui_balance_used_lt_one')
+        : localize('com_ui_balance_used', { 0: String(usedPercent) });
 
   let value: string;
   if (display === 'percent') {
-    value =
-      usedPercent != null
-        ? localize('com_ui_balance_used', { 0: String(usedPercent) })
-        : localize('com_ui_balance_usage_unavailable');
+    value = used ?? localize('com_ui_balance_usage_unavailable');
   } else if (display === 'currency') {
     value = formatBalanceAmount(credits, display, currency);
   } else {
@@ -102,15 +106,17 @@ function Reading({
   let status: string | null = null;
   if (tone === 'danger') {
     status = localize('com_ui_balance_empty');
-  } else if (display !== 'percent' && usedPercent != null) {
-    status = localize('com_ui_balance_used', { 0: String(usedPercent) });
+  } else if (display !== 'percent') {
+    status = used;
   }
 
   if (compact) {
     const remaining =
-      usedPercent != null
-        ? localize('com_ui_balance_remaining', { 0: String(100 - usedPercent) })
-        : localize('com_ui_balance_usage_unavailable');
+      usedPercent == null
+        ? localize('com_ui_balance_usage_unavailable')
+        : belowOne
+          ? localize('com_ui_balance_remaining_gt_99')
+          : localize('com_ui_balance_remaining', { 0: String(100 - usedPercent) });
     return (
       <div className="col-span-2 space-y-3">
         <dl className="space-y-3 text-sm">
@@ -157,6 +163,7 @@ function Reading({
         <Progress
           value={usedPercent}
           aria-label={localize('com_ui_balance_used_label')}
+          aria-valuetext={used ?? undefined}
           className="col-span-2"
           variant={TONE_VARIANT[tone]}
         />

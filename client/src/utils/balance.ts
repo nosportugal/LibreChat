@@ -16,8 +16,8 @@ export interface BalanceSummary {
   /** Credits the current period started with: the stored grant, else the configured refill
    *  amount under auto-refill, else the starting balance. */
   allotment: number | null;
-  /** Whole percent of the allotment spent, 0–100; 100 once credits run out, else null without
-   *  an allotment to measure against. */
+  /** Percent of the allotment spent, preserving spend below 1% and flooring larger values.
+   *  100 once credits run out, else null without an allotment to measure against. */
   usedPercent: number | null;
   tone: BalanceTone;
   /** Credits the next auto-refill adds; null without auto-refill. */
@@ -38,9 +38,8 @@ const positive = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 
 /**
- * Percent spent is floored while credits remain, so a nearly drained balance never
- * reads "100% used" before it is actually empty; an empty balance is fully spent
- * whatever it is measured against.
+ * Keep nonzero spend below 1% distinct from zero. Floor the rest while credits remain,
+ * so a nearly drained balance only reads "100% used" when it is actually empty.
  */
 function getUsedPercent(credits: number, allotment: number | null): number | null {
   if (credits <= 0) {
@@ -49,8 +48,8 @@ function getUsedPercent(credits: number, allotment: number | null): number | nul
   if (allotment == null) {
     return null;
   }
-  const spent = (1 - credits / allotment) * 100;
-  return Math.min(Math.max(Math.floor(spent), 0), 99);
+  const spent = ((allotment - credits) * 100) / allotment;
+  return spent < 1 ? Math.max(spent, 0) : Math.min(Math.floor(spent), 99);
 }
 
 export function summarizeBalance(

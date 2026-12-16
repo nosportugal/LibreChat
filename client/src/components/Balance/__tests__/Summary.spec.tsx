@@ -59,6 +59,34 @@ describe('balance Summary', () => {
     expect(container).not.toHaveTextContent(/credits|5,000,000|3,100,000|\$/);
   });
 
+  it.each([
+    [150_000_000, '0% used'],
+    [149_000_000, '<1% used'],
+    [148_500_000, '1% used'],
+  ])('shows the spending threshold with %i credits left', (tokenCredits, expected) => {
+    render(
+      <Summary
+        state={success('currency', {
+          tokenCredits,
+          allotment: 150_000_000,
+          allottedAt: record.lastRefill,
+        })}
+        currency={{ code: 'EUR', rate: 0.86 }}
+      />,
+    );
+    expect(screen.getByTestId('balance-status').textContent).toBe(expected);
+  });
+
+  it('shows bounded spend and remainder in percent mode', () => {
+    const state = success('percent', { tokenCredits: 4_999_999 });
+    const { rerender } = render(<Summary state={state} />);
+    expect(screen.getByTestId('balance-value')).toHaveTextContent('<1% used');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '<1% used');
+
+    rerender(<Summary state={state} compact />);
+    expect(screen.getByTestId('balance-value')).toHaveTextContent('>99% left');
+  });
+
   it('says when a due refill will land rather than a past date', () => {
     render(<Summary state={success('percent', { lastRefill: '2026-06-01T00:00:00.000Z' })} />);
     expect(screen.getByTestId('balance-refill')).toHaveTextContent('Refills when you run out');
